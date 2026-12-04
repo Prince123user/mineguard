@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}{% if edited %}Edit user{% else %}Add user{% endif %}{% endblock %}
+{% block crumb %}Administration · Users and Roles{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>{% if edited %}Edit {{ edited }}{% else %}Add user{% endif %}</h1><hr class="accent-rule"></div></div>
+<div class="card" style="max-width: 760px"><div class="card-body">
+<form method="post" novalidate>{% csrf_token %}
+  {% if form.non_field_errors %}<div class="alert alert-danger alert-msg">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+  <div class="row g-3">
+  {% for f in form %}
+    {% if f.field.widget.input_type == "checkbox" %}
+    <div class="col-12"><div class="form-check">{{ f }} <label class="form-check-label" for="{{ f.id_for_label }}">{{ f.label }}</label></div>{% for e in f.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>
+    {% else %}
+    <div class="col-sm-6"><label class="form-label" for="{{ f.id_for_label }}">{{ f.label }}</label>{{ f }}
+      {% if f.help_text %}<div class="form-text">{{ f.help_text }}</div>{% endif %}{% for e in f.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>
+    {% endif %}
+  {% endfor %}
+  </div>
+  {% if edited == request.user %}<p class="small text-slate mt-3">You cannot change your own role or deactivate yourself.</p>{% endif %}
+  <div class="d-flex gap-2 mt-4"><button class="btn btn-primary" type="submit">Save</button>
+    <a class="btn btn-outline-primary" href="{% url 'users' %}">Cancel</a></div>
+</form></div></div>
+{% endblock %}

@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Upload history{% endblock %}
+{% block crumb %}Upload Data · History{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Upload history</h1><hr class="accent-rule"></div>
+  <a class="btn btn-primary" href="{% url 'upload' %}">Upload data</a></div>
+<div class="card"><div class="table-responsive"><table class="table table-hover">
+  <thead><tr><th>When</th><th>By</th><th>File / source</th><th class="num">Valid</th><th class="num">Missing</th><th class="num">Rejected</th><th>Status</th><th></th></tr></thead>
+  <tbody>
+  {% for b in page %}
+    <tr><td>{{ b.created_at|date:"d M Y H:i" }}</td><td>{{ b.uploaded_by }}</td>
+      <td>{{ b.file_name|default:"Manual entry" }}{% if b.data_source %}<br><span class="small text-slate">{{ b.data_source }}</span>{% endif %}</td>
+      <td class="num">{{ b.valid_rows }}</td><td class="num">{{ b.missing_rows }}</td><td class="num">{{ b.rejected_rows }}</td>
+      <td><span class="chip {% if b.status == 'stored' %}chip-ok{% elif b.status == 'validated' %}chip-warn{% endif %}">{{ b.get_status_display }}</span></td>
+      <td><a href="{% url 'upload_review' b.pk %}">Details</a></td></tr>
+  {% empty %}<tr><td colspan="8" class="empty">No uploads yet.</td></tr>{% endfor %}
+  </tbody></table></div></div>
+{% include "partials/pager.html" %}
+{% endblock %}

@@ -1,0 +1,36 @@
+{% extends "base.html" %}{% load amp %}
+{% block title %}Alerts{% endblock %}
+{% block crumb %}Alerts{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Alerts</h1><hr class="accent-rule">
+    <p><strong>Exceedance</strong>: a reading is already outside the limit. <strong>Early warning</strong>: high risk is predicted, or the forecast is outside the limit, for the next period. Every alert must be acknowledged; each step is logged.</p></div>
+  <form method="get" class="d-flex gap-2 flex-wrap align-items-end">
+    <input type="hidden" name="status" value="{{ f.status }}">
+    <div><label class="form-label" for="fk">Type</label><select class="form-select" name="kind" id="fk"><option value="">All types</option>
+      {% for v, l in kinds %}<option value="{{ v }}"{% if f.kind == v %} selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+    <div><label class="form-label" for="fst">Station</label><select class="form-select" name="station" id="fst"><option value="">All stations</option>
+      {% for s in stations %}<option value="{{ s.code }}"{% if f.station == s.code %} selected{% endif %}>{{ s.code }}</option>{% endfor %}</select></div>
+    <button class="btn btn-primary" type="submit">Apply</button>
+  </form>
+</div>
+<nav class="tabs" aria-label="Alert status">
+  {% for key, label in status_tabs %}
+  <a class="{% if f.status == key %}active{% endif %}" href="?status={{ key }}&kind={{ f.kind }}&station={{ f.station }}"{% if f.status == key %} aria-current="page"{% endif %}>{{ label }} <span class="n">{{ counts|get:key }}</span></a>
+  {% endfor %}
+</nav>
+<div class="card"><div class="table-responsive"><table class="table table-hover">
+  <thead><tr><th>Risk</th><th>Type</th><th>Station</th><th>Parameter</th><th>Date</th><th>Raised</th><th>Status</th><th></th></tr></thead>
+  <tbody>{% for a in page %}
+    <tr data-href="{% url 'alert_detail' a.pk %}">
+      <td>{% risk_badge a.risk_level %}</td><td>{{ a.get_kind_display }}</td><td>{{ a.station.code }}</td>
+      <td>{{ a.parameter.name }}</td>
+      <td>{{ a.reference_date|date:"d M Y" }}{% if a.kind == "early_warning" %}<br><span class="small text-slate">period end (t + h)</span>{% endif %}</td>
+      <td>{{ a.created_at|date:"d M Y H:i" }}</td>
+      <td>{% if a.is_open %}{% if a.opened_at %}<span class="chip chip-warn">Opened, not acknowledged</span>{% else %}<span class="chip chip-warn">Not opened</span>{% endif %}{% else %}<span class="chip chip-ok">Acknowledged</span><br><span class="small text-slate">{{ a.acknowledged_by }}</span>{% endif %}</td>
+      <td><a class="btn btn-outline-primary btn-sm" href="{% url 'alert_detail' a.pk %}">{% if a.is_open and can.acknowledge_alerts %}Review{% else %}View{% endif %}</a></td>
+    </tr>
+  {% empty %}<tr><td colspan="8" class="empty">{% if f.status == "open" %}<strong>All caught up.</strong> No alerts are waiting for acknowledgment.{% else %}No alerts match this filter.{% endif %}</td></tr>{% endfor %}</tbody>
+</table></div></div>
+{% include "partials/pager.html" %}
+{% endblock %}

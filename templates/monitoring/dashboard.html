@@ -1,0 +1,302 @@
+{% extends "base.html" %}{% load amp humanize %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Dashboard</h1><hr class="accent-rule">
+    <p>Predicted compliance risk at the next monitoring period (t + h) for every station and parameter{% if run %}, from the {{ run.get_active_classifier_display|lower }}{% if run.lstm_available %} and the LSTM forecast{% endif %}{% endif %}.</p>
+  </div>
+  {% if stations %}
+  <form class="d-flex gap-2 flex-wrap align-items-end" method="get" aria-label="Filter dashboard">
+    <div>
+      <label class="form-label" for="f-station">Station</label>
+      <select class="form-select" id="f-station" name="station">
+        <option value="">All stations</option>
+        {% for s in stations %}<option value="{{ s.code }}"{% if s == station %} selected{% endif %}>{{ s.code }} · {{ s.name }}</option>{% endfor %}
+      </select>
+    </div>
+    <div>
+      <label class="form-label" for="f-param">Parameter</label>
+      <select class="form-select" id="f-param" name="parameter">
+        <option value="">All parameters</option>
+        {% for p in params %}<option value="{{ p.key }}"{% if p == param %} selected{% endif %}>{{ p.name }}</option>{% endfor %}
+      </select>
+    </div>
+    <button class="btn btn-primary" type="submit">Apply</button>
+    {% if station or param %}<a class="btn btn-outline-primary" href="{% url 'dashboard' %}">Clear</a>{% endif %}
+  </form>
+  {% endif %}
+</div>
+
+{% if show_setup %}
+<div class="card mb-3">
+  <div class="card-header">
+    <h2>Set up the system</h2>
+    <span class="ms-auto small text-slate">{{ steps_done }} of {{ steps|length }} done</span>
+  </div>
+  <div class="card-body pt-2">
+    <div class="progress-thin mb-2" role="progressbar" aria-valuenow="{{ steps_done }}" aria-valuemin="0" aria-valuemax="{{ steps|length }}"><div style="width: {% widthratio steps_done steps|length 100 %}%"></div></div>
+    <ol class="checklist">
+      {% for st in steps %}
+      <li class="{% if st.done %}done{% endif %}">
+        <span class="check-dot" aria-hidden="true">{% if st.done %}{% include "partials/icon.html" with name="check" %}{% else %}{{ forloop.counter }}{% endif %}</span>
+        <div class="check-text"><strong>{{ st.title }}</strong><span>{{ st.text }}</span></div>
+        <span class="visually-hidden">{% if st.done %}Done{% else %}To do{% endif %}</span>
+        {% if not st.done %}<a class="btn btn-outline-primary btn-sm" href="{% url st.url %}">{{ st.cta }}</a>{% endif %}
+      </li>
+      {% endfor %}
+    </ol>
+  </div>
+</div>
+{% endif %}
+
+{% if retrain %}
+<div class="flash flash-info mb-3" role="status">
+  <span><strong>Time to retrain the models.</strong> {{ retrain.new_records|intcomma }} readings were added or changed since the last training run (suggested at {{ retrain.threshold|intcomma }}).</span>
+  <a class="btn btn-primary btn-sm" href="{% url 'model_management' %}">Model Management</a>
+</div>
+{% endif %}
+
+{% if not stations %}
+  {% if not show_setup %}
+  <div class="card"><div class="card-body empty">
+    <h2 class="h4">No monitoring stations yet</h2>
+    <p class="mb-0">An administrator needs to add AMP's monitoring stations before data can be uploaded.</p>
+  </div></div>
+  {% endif %}
+{% else %}
+
+<div class="row g-3 mb-3">
+  <div class="col-sm-6 col-xl-3"><a class="card tile t-high" href="{% url 'predictions' %}">
+    <div class="label-cap">High risk at t + h</div>
+    <div class="metric">{{ tiles.high }}</div>
+    <div class="sub">of {{ tiles.n_series }} station–parameter pairs · <span class="sub-link">View predictions</span></div>
+  </a></div>
+  <div class="col-sm-6 col-xl-3"><a class="card tile t-medium" href="{% url 'predictions' %}">
+    <div class="label-cap">Medium risk at t + h</div>
+    <div class="metric">{{ tiles.medium }}</div>
+    <div class="sub">near the limit · {{ tiles.low }} low</div>
+  </a></div>
+  <div class="col-sm-6 col-xl-3">{% if can.view_alerts %}<a class="card tile{% if tiles.open_alerts %} t-high{% endif %}" href="{% url 'alerts' %}">{% else %}<div class="card tile">{% endif %}
+    <div class="label-cap">Alerts to acknowledge</div>
+    <div class="metric">{{ tiles.open_alerts }}</div>
+    <div class="sub">{% if can.view_alerts %}<span class="sub-link">Open alerts</span>{% else %}across all stations{% endif %}</div>
+  {% if can.view_alerts %}</a>{% else %}</div>{% endif %}</div>
+  <div class="col-sm-6 col-xl-3"><div class="card tile">
+    <div class="label-cap">Latest reading</div>
+    <div class="metric">{% if tiles.last_reading %}{{ tiles.last_reading.sampled_on|date:"d M Y" }}{% else %}—{% endif %}</div>
+    <div class="sub">{% if run %}Models trained {{ run.created_at|naturaltime }}{% else %}Models not trained yet{% endif %}</div>
+  </div></div>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-md-6 col-xl-3">
+    <div class="card h-100"><div class="card-header"><div><h2>Compliance rate</h2><div class="small text-slate">Readings within the limit{% if station or param %} · filtered{% endif %}</div></div></div>
+      <div class="card-body">
+        {% for key, c in compliance.items %}
+        <div class="{% if not forloop.first %}mt-3 pt-3 border-top{% endif %}">
+          <div class="label-cap">{% if key == "month" %}This month{% else %}This quarter{% endif %} · {{ c.label }}</div>
+          {% if c.rate is not None %}
+            <div class="d-flex align-items-baseline gap-2">
+              <span class="metric-md {% if c.rate < 90 %}text-high{% elif c.rate < 100 %}text-medium{% else %}text-low{% endif %}">{{ c.rate }}%</span>
+              <span class="small text-slate">{{ c.n|intcomma }} reading{{ c.n|pluralize }}</span>
+            </div>
+            <div class="progress-thin mt-1" role="progressbar" aria-valuenow="{{ c.rate }}" aria-valuemin="0" aria-valuemax="100" aria-label="Compliance rate"><div style="width: {{ c.rate }}%"></div></div>
+            <div class="small mt-1 {% if c.exceed %}text-high fw-semibold{% else %}text-slate{% endif %}">{{ c.exceed }} reading{{ c.exceed|pluralize }} outside the limit</div>
+          {% else %}
+            <div class="metric-md text-slate">—</div><div class="small text-slate">No readings yet in this period.</div>
+          {% endif %}
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+  <div class="col-md-6 col-xl-6">
+    <div class="card h-100"><div class="card-header"><div><h2>Exceedances by month</h2><div class="small text-slate">Readings outside the limit (high) and near it (medium), last 12 months{% if station or param %} · filtered{% endif %}</div></div></div>
+      <div class="card-body">
+        {% if monthly.any %}
+          <div class="chart-wrap" style="height: 240px"><canvas id="monthly-chart" role="img" aria-label="Bar chart of high and medium readings per month for the last 12 months"></canvas></div>
+          {{ monthly|json_script:"monthly-data" }}
+        {% else %}
+          <div class="empty">No readings in the last 12 months.</div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+  <div class="col-md-12 col-xl-3">
+    {% if response %}
+    <div class="card h-100"><div class="card-header"><div><h2>Alert response</h2><div class="small text-slate">Raised to acknowledged, last {{ response.days }} days</div></div></div>
+      <div class="card-body">
+        {% if response.n %}
+        <div class="label-cap">Average time</div>
+        <div class="d-flex align-items-baseline gap-2"><span class="metric-md">{{ response.avg }}</span><span class="small text-slate">hours</span></div>
+        <dl class="kv small mt-2 mb-0">
+          <dt>Median</dt><dd>{{ response.median }} h</dd>
+          <dt>Within {{ response.window }} h</dt><dd>{{ response.within }}% of {{ response.n }} alert{{ response.n|pluralize }}</dd>
+        </dl>
+        {% else %}
+        <div class="small text-slate">No alerts acknowledged in the last {{ response.days }} days yet.</div>
+        {% endif %}
+        <div class="mt-3 pt-3 border-top small">
+          <strong>{{ response.open }}</strong> waiting for acknowledgment{% if response.overdue %}, <span class="text-high fw-semibold">{{ response.overdue }} older than {{ response.window }} h</span>{% endif %}.
+          {% if response.open %}<a href="{% url 'alerts' %}">Review</a>{% endif %}
+        </div>
+      </div>
+    </div>
+    {% else %}
+    <div class="card h-100"><div class="card-header"><h2>Sampling status</h2></div><div class="card-body">
+      <div class="metric-md">{{ overdue|length }}</div><div class="small text-slate">station–parameter pair{{ overdue|length|pluralize }} overdue for sampling</div>
+    </div></div>
+    {% endif %}
+  </div>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-xl-8">
+    <div class="card h-100">
+      <div class="card-header">
+        <div><h2>{% if chart %}{{ chart.title }}{% else %}Forecast{% endif %}</h2>
+          {% if chart %}<div class="small text-slate">Period means, forecast at t + h, limit and medium-risk cutoff</div>{% endif %}</div>
+        {% if chart_meta.pred %}<span class="ms-auto">{% risk_badge chart_meta.pred.predicted_level "lg" %}</span>{% endif %}
+      </div>
+      <div class="card-body">
+        {% if chart %}
+          <div class="chart-wrap"><canvas id="forecast-chart" role="img" aria-label="Period means of {{ chart.title }} with limits and forecast"></canvas></div>
+          {% with p=chart_meta.parameter pr=chart_meta.pred %}
+          <dl class="kv mt-3">
+            <dt>Parameter</dt><dd>{{ p.name }} <span class="unit">({{ p.unit }}, period mean)</span></dd>
+            <dt>Limit</dt><dd>{{ p.limit_text }}{% if p.limit_basis %} <span class="text-slate">· {{ p.limit_basis }}</span>{% endif %}{% if not p.verified %} <span class="chip chip-warn">Unverified</span>{% endif %}</dd>
+            {% if pr %}
+            <dt>Forecast</dt><dd>
+              {% if pr.forecast_value is not None %}<strong class="{% if pr.forecast_level == 'high' %}value-high{% elif pr.forecast_level == 'medium' %}value-medium{% endif %}">{{ pr.forecast_value|pfmt:p }} {{ p.unit }}</strong> (LSTM){% else %}No LSTM forecast{% endif %}
+              for the period ending <strong>{{ pr.target_period|date:"d M Y" }}</strong>
+              <span class="text-slate">· persistence baseline {{ pr.persistence_value|pfmt:p }} {{ p.unit }}</span></dd>
+            {% endif %}
+          </dl>
+          {% endwith %}
+          {{ chart|json_script:"chart-data" }}
+        {% else %}
+          <div class="empty">
+            <p class="mb-2"><strong>No readings yet.</strong></p>
+            {% if can.upload_data %}<a class="btn btn-primary" href="{% url 'upload' %}">Upload monitoring data</a>{% endif %}
+          </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+  <div class="col-xl-4">
+    <div class="card h-100">
+      <div class="card-header"><h2>Latest alerts</h2>{% if can.view_alerts %}<a class="ms-auto small fw-semibold" href="{% url 'alerts' %}">All alerts</a>{% endif %}</div>
+      <ul class="list-group list-group-flush">
+        {% for a in latest_alerts %}
+        <li class="list-group-item py-3">
+          <div class="d-flex gap-2 align-items-start">
+            {% risk_badge a.risk_level %}
+            <div class="small flex-grow-1">
+              {% if can.view_alerts %}<a class="fw-semibold" href="{% url 'alert_detail' a.pk %}">{{ a.get_kind_display }} · {{ a.parameter.name }}</a>{% else %}<strong>{{ a.get_kind_display }} · {{ a.parameter.name }}</strong>{% endif %}
+              <div class="text-slate">{{ a.station.code }} · {{ a.reference_date|date:"d M Y" }}</div>
+              <div class="{% if a.is_open %}text-danger-emphasis{% else %}text-slate{% endif %}">{% if a.is_open %}Not acknowledged{% else %}Acknowledged by {{ a.acknowledged_by }}{% endif %}</div>
+            </div>
+          </div>
+        </li>
+        {% empty %}
+        <li class="list-group-item empty">No alerts so far.</li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+</div>
+
+<div class="card mb-3">
+  <div class="card-header">
+    <div><h2>Risk overview</h2><div class="small text-slate">Predicted risk at t + h. Select a cell to chart it.</div></div>
+    <div class="legend ms-auto">{% risk_badge "low" %}{% risk_badge "medium" %}{% risk_badge "high" %}{% risk_badge "" %}</div>
+  </div>
+  <div class="table-responsive">
+    <table class="matrix">
+      <thead><tr><th>Station</th>{% for p in matrix_params %}<th title="{{ p.name }} ({{ p.unit }})">{{ p.key|upper }}</th>{% endfor %}</tr></thead>
+      <tbody>
+      {% for row in matrix %}
+        <tr>
+          <td><strong>{{ row.station.code }}</strong><div class="small text-slate">{{ row.station.name }}</div></td>
+          {% for c in row.cells %}
+          <td>{% if c.monitored %}
+            <a class="cell cell-{{ c.level|default:'none' }}{% if row.station == chart_meta.station and c.param == chart_meta.parameter %} sel{% endif %}"
+               href="?station={{ row.station.code }}&parameter={{ c.param.key }}"
+               title="{{ c.param.name }} at {{ row.station.code }}: {% if c.level %}{{ c.level|title }} risk{% else %}no prediction{% endif %}"
+               aria-label="{{ c.param.name }} at {{ row.station.code }}: {% if c.level %}{{ c.level }} risk{% else %}no prediction{% endif %}">
+              {% include "partials/risk_icon.html" with level=c.level %}
+            </a>
+          {% else %}<span class="cell-na" aria-label="not monitored">–</span>{% endif %}</td>
+          {% endfor %}
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card mb-3">
+  <div class="card-header">
+    <div><h2>Overdue sampling</h2><div class="small text-slate">Not sampled within 1.5 × the station's usual interval</div></div>
+    <span class="ms-auto">{% if overdue %}<span class="chip chip-warn">{{ overdue|length }} overdue</span>{% else %}<span class="chip chip-ok">On schedule</span>{% endif %}</span>
+  </div>
+  {% if overdue %}
+  <div class="table-responsive"><table class="table">
+    <thead><tr><th>Station</th><th>Parameter</th><th>Last sampled</th><th class="num">Days since</th><th class="num">Usual interval</th></tr></thead>
+    <tbody>
+    {% for o in overdue|slice:":8" %}
+      <tr><td class="nowrap"><strong>{{ o.station.code }}</strong> <span class="small text-slate">{{ o.station.name }}</span></td>
+        <td>{{ o.parameter.name }}</td>
+        <td class="nowrap">{% if o.last %}{{ o.last|date:"d M Y" }}{% else %}<span class="text-slate">Never</span>{% endif %}</td>
+        <td class="num {% if o.days %}text-medium fw-semibold{% endif %}">{{ o.days|default_if_none:"—" }}</td>
+        <td class="num">{% if o.expected %}{{ o.expected }} day{{ o.expected|pluralize }}{% else %}—{% endif %}</td></tr>
+    {% endfor %}
+    </tbody></table></div>
+  {% if overdue|length > 8 %}<div class="card-body small text-slate pt-2">And {{ overdue|length|add:"-8" }} more.</div>{% endif %}
+  {% else %}
+  <div class="card-body small text-slate">Every active station has been sampled within its usual interval.</div>
+  {% endif %}
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <h2>Parameters</h2>
+    <div class="search-input ms-auto" style="max-width: 260px">
+      <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="9" cy="9" r="6"/><path d="M14 14l4 4"/></svg>
+      <input class="form-control" type="search" placeholder="Filter rows" aria-label="Filter parameter rows" data-filter-table="#param-table">
+    </div>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover" id="param-table">
+      <thead><tr>
+        <th>Station</th><th>Parameter</th><th class="num">Last reading</th><th>Sampled</th><th>Limit</th>
+        <th class="num">Forecast at t + h</th><th>Period ending</th><th>Predicted risk</th>
+      </tr></thead>
+      <tbody>
+      {% for r in table %}
+        <tr data-href="?station={{ r.station.code }}&parameter={{ r.parameter.key }}">
+          <td><a href="?station={{ r.station.code }}&parameter={{ r.parameter.key }}">{{ r.station.code }}</a></td>
+          <td>{{ r.parameter.name }} <span class="unit">{{ r.parameter.unit }}</span></td>
+          <td class="num {% if r.last.risk_level == 'high' %}value-high{% elif r.last.risk_level == 'medium' %}value-medium{% endif %}">{% if r.last %}{{ r.last.value|pfmt:r.parameter }}{% else %}—{% endif %}</td>
+          <td class="nowrap">{{ r.last.sampled_on|date:"d M Y"|default:"—" }}</td>
+          <td class="nowrap">{{ r.parameter.limit_text }}</td>
+          <td class="num">{% if r.pred.forecast_value is not None %}{{ r.pred.forecast_value|pfmt:r.parameter }}{% else %}—{% endif %}</td>
+          <td class="nowrap">{{ r.pred.target_period|date:"d M Y"|default:"—" }}</td>
+          <td>{% risk_badge r.pred.predicted_level %}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="8" class="empty">Nothing matches this filter.</td></tr>
+      {% endfor %}
+      <tr data-filter-empty hidden><td colspan="8" class="empty">No rows match.</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
+{% block scripts %}{% load static %}{% if chart or monthly.any %}
+<script src="{% static 'vendor/chart.umd.min.js' %}"></script>
+{% if chart %}<script src="{% static 'js/forecast_chart.js' %}"></script>{% endif %}
+{% if monthly.any %}<script src="{% static 'js/monthly_chart.js' %}"></script>{% endif %}
+{% endif %}{% endblock %}

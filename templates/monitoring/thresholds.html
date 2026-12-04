@@ -1,0 +1,27 @@
+{% extends "base.html" %}{% load amp %}
+{% block title %}Regulatory thresholds{% endblock %}
+{% block crumb %}Administration · Regulatory Thresholds{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Regulatory thresholds</h1><hr class="accent-rule">
+    <p>DENR (DAO 2016-08) and ECC limits for each parameter, and the expert-validated medium-risk cutoff. Risk labels for training and alerts follow these values: <strong>high</strong> = outside the limit, <strong>medium</strong> = past the cutoff but within the limit, <strong>low</strong> = within the cutoff.</p></div>
+  <a class="btn btn-primary" href="{% url 'parameter_create' %}">Add parameter</a>
+</div>
+{% if retrain.last_run %}<div class="alert alert-info alert-msg">After changing a limit or cutoff, <a href="{% url 'model_management' %}">retrain the models</a> so that training labels use the new values.</div>{% endif %}
+<div class="card"><div class="table-responsive"><table class="table table-hover">
+  <thead><tr><th>Parameter</th><th>Unit</th><th class="num">Lower limit</th><th class="num">Medium cutoff (low side)</th><th class="num">Medium cutoff (high side)</th><th class="num">Upper limit</th><th>Basis</th><th>Status</th><th></th></tr></thead>
+  <tbody>
+  {% for p in params %}
+    <tr data-href="{% url 'threshold_edit' p.key %}">
+      <td><strong>{{ p.name }}</strong><br><span class="small text-slate">{{ p.key }} · {{ p.get_medium_display }}{% if p.averaging %} · {{ p.averaging }}{% endif %}</span></td>
+      <td>{{ p.unit }}</td>
+      <td class="num">{{ p.lower_limit|pfmt:p }}</td><td class="num">{{ p.warn_lower|pfmt:p }}</td>
+      <td class="num">{{ p.warn_upper|pfmt:p }}</td><td class="num">{{ p.upper_limit|pfmt:p }}</td>
+      <td class="small">{{ p.limit_basis }}</td>
+      <td>{% if not p.is_regulated %}<span class="chip">Model input</span>{% elif p.verified %}<span class="chip chip-ok">Verified</span>{% else %}<span class="chip chip-warn">Unverified</span>{% endif %}</td>
+      <td><a class="btn btn-outline-primary btn-sm" href="{% url 'threshold_edit' p.key %}">Edit</a></td>
+    </tr>
+  {% endfor %}
+  </tbody></table></div></div>
+<p class="small text-slate mt-3">Assign parameters to stations on the <a href="{% url 'stations' %}">Stations</a> page.</p>
+{% endblock %}

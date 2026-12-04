@@ -1,0 +1,40 @@
+{% extends "base.html" %}{% load amp %}
+{% block title %}Enter readings manually{% endblock %}
+{% block crumb %}Upload Data · Manual entry{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Enter readings manually</h1><hr class="accent-rule">
+    <p>For a single station and sampling date. The same checks as a CSV upload are applied before storing.</p></div>
+  <a class="btn btn-outline-primary" href="{% url 'upload' %}">Upload a CSV instead</a>
+</div>
+<div class="card" style="max-width: 760px">
+  <div class="card-body">
+    <form method="get" class="row g-2 align-items-end mb-4">
+      <div class="col-sm-8"><label class="form-label" for="pick-station">Station</label>
+        <select class="form-select" name="station" id="pick-station" onchange="this.form.submit()">
+          <option value="">Choose a station…</option>
+          {% for s in form.fields.station.queryset %}<option value="{{ s.pk }}"{% if s == station %} selected{% endif %}>{{ s.code }} · {{ s.name }}</option>{% endfor %}
+        </select></div>
+      <div class="col-sm-4"><noscript><button class="btn btn-outline-primary w-100">Show parameters</button></noscript></div>
+    </form>
+    {% if station %}
+    <form method="post" novalidate>{% csrf_token %}
+      <input type="hidden" name="station" value="{{ station.pk }}">
+      <div class="row g-3">
+        <div class="col-sm-6"><label class="form-label" for="id_sampled_on">Sampling date</label>{{ form.sampled_on.as_widget }}
+          {% for e in form.sampled_on.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>
+        <div class="col-sm-6"><label class="form-label" for="id_data_source">Source of data</label>{{ form.data_source.as_widget }}</div>
+        {% for name, p in form.param_fields %}{% with field=form|get:name %}
+        <div class="col-sm-6">
+          <label class="form-label" for="id_{{ name }}">{{ p.name }} <span class="unit">({{ p.unit }})</span></label>
+          <input class="form-control" type="text" inputmode="decimal" name="{{ name }}" id="id_{{ name }}" value="{{ field.value|default:'' }}">
+          <div class="form-text">Limit: {{ p.limit_text }}</div>
+        </div>
+        {% endwith %}{% endfor %}
+      </div>
+      <button class="btn btn-primary mt-4" type="submit" name="save" value="1">Validate entries</button>
+    </form>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

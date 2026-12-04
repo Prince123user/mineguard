@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Users and roles{% endblock %}
+{% block crumb %}Administration · Users and Roles{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Users and roles</h1><hr class="accent-rule">
+  <p>Each user sees only the functions their role allows.</p></div>
+  <a class="btn btn-primary" href="{% url 'user_create' %}">Add user</a></div>
+<div class="row g-3 mb-3">
+  <div class="col-md-4"><div class="card tile"><div class="label-cap">Environmental Officer / Compliance</div><div class="metric">{{ role_counts.officer }}</div><div class="sub">Upload data, view dashboard, view and acknowledge alerts, export reports</div></div></div>
+  <div class="col-md-4"><div class="card tile"><div class="label-cap">Viewer</div><div class="metric">{{ role_counts.viewer }}</div><div class="sub">View dashboard and predictions, export reports</div></div></div>
+  <div class="col-md-4"><div class="card tile"><div class="label-cap">Administrator</div><div class="metric">{{ role_counts.admin }}</div><div class="sub">Every function, plus users, thresholds, audit log, models</div></div></div>
+</div>
+<div class="card"><div class="card-header"><h2>Accounts</h2>
+  <div class="search-input ms-auto" style="max-width: 260px">
+    <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="9" cy="9" r="6"/><path d="M14 14l4 4"/></svg>
+    <input class="form-control" type="search" placeholder="Search name or email" aria-label="Search accounts" data-filter-table="#user-table">
+  </div></div>
+<div class="table-responsive"><table class="table table-hover" id="user-table">
+  <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Alert email</th><th>Last sign-in</th><th>Status</th><th></th></tr></thead>
+  <tbody>{% for u in users %}
+  <tr><td><strong>{{ u.get_full_name|default:"—" }}</strong>{% if u.position %}<br><span class="small text-slate">{{ u.position }}</span>{% endif %}</td>
+    <td>{{ u.email }}</td><td>{{ u.get_role_display }}</td><td>{{ u.receives_alert_email|yesno:"Yes,No" }}</td>
+    <td>{{ u.last_login|date:"d M Y H:i"|default:"Never" }}</td>
+    <td>{% if u.is_active %}<span class="chip chip-ok">Active</span>{% else %}<span class="chip">Deactivated</span>{% endif %}</td>
+    <td class="text-nowrap"><a class="btn btn-outline-primary btn-sm" href="{% url 'user_edit' u.pk %}">Edit</a>
+      {% if u != request.user %}<form class="d-inline" method="post" action="{% url 'user_toggle' u.pk %}"{% if u.is_active %} data-confirm="Deactivate {{ u.email }}? They will no longer be able to sign in."{% endif %}>{% csrf_token %}
+        <button class="btn btn-outline-primary btn-sm" type="submit">{% if u.is_active %}Deactivate{% else %}Reactivate{% endif %}</button></form>{% endif %}</td></tr>
+  {% endfor %}<tr data-filter-empty hidden><td colspan="7" class="empty">No accounts match.</td></tr></tbody></table></div></div>
+{% endblock %}

@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}{{ rep.title }}{% endblock %}
+{% block body %}
+<div class="container-fluid p-4" style="max-width: 1200px">
+  <div class="d-flex justify-content-between align-items-start mb-3">
+    <div><div class="label-cap">{{ AMP.COMPANY }} · {{ AMP.SITE_NAME }}</div><h1>{{ rep.title }}</h1><hr class="accent-rule"></div>
+    <button class="btn btn-primary no-print" onclick="window.print()">Print / Save as PDF</button>
+  </div>
+  {% if AMP.TEST_COPY %}<div class="test-banner mb-3 rounded">{% include "partials/risk_badge_icon_medium.html" %} Test copy. Not an official compliance notice.</div>{% endif %}
+  <p class="small text-slate">Generated {{ generated|date:"d M Y H:i" }} by {{ request.user }}{% if rep.run %} · Model run #{{ rep.run.pk }} ({{ rep.run.get_active_classifier_display }}{% if rep.run.lstm_available %} + LSTM{% endif %}){% endif %}</p>
+  {% include "reports/_body.html" %}
+  <p class="small text-slate mt-4">Risk levels: High = outside the DENR/ECC limit; Medium = past the medium-risk cutoff but within the limit; Low = within the cutoff. Predictions are decision support, not compliance findings.</p>
+</div>
+{% endblock %}

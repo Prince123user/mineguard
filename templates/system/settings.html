@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}System settings{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>System settings</h1><hr class="accent-rule">
+  <p>Last changed {{ cfg.updated_at|date:"d M Y H:i" }}{% if cfg.updated_by %} by {{ cfg.updated_by }}{% endif %}. Every change is written to the audit log.</p></div></div>
+<div class="row g-3">
+  <div class="col-xl-8">
+    <div class="card"><div class="card-body">
+      <form method="post" novalidate>{% csrf_token %}
+        {% if form.non_field_errors %}<div class="flash flash-error mb-3"><span>{{ form.non_field_errors|join:" " }}</span></div>{% endif %}
+        <div class="form-section">
+          <h3>Organisation</h3>
+          <p>Shown in the sidebar, on reports and in alert emails.</p>
+          <div class="row g-3">
+            {% for f in form %}{% if f.name == "company" or f.name == "site_name" or f.name == "location" %}
+            <div class="col-md-{% if f.name == 'location' %}12{% else %}6{% endif %}"><label class="form-label" for="{{ f.id_for_label }}">{{ f.label|capfirst }}</label>{{ f }}{% for e in f.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>
+            {% endif %}{% endfor %}
+          </div>
+        </div>
+        <div class="form-section">
+          <h3>Test-copy mode</h3>
+          <p>While the system is being evaluated, every screen, alert, email and report says it is not an official compliance notice. Turn this off only once the system and its limits have been approved for operational use.</p>
+          <div class="form-check form-switch">{{ form.test_copy }} <label class="form-check-label fw-semibold" for="id_test_copy">Show the “not an official compliance notice” safeguard</label></div>
+        </div>
+        <div class="form-section">
+          <h3>Alerts</h3>
+          <div class="row g-3">
+            {% for f in form %}{% if f.name == "alert_lookback_days" or f.name == "alert_reminder_hours" or f.name == "retrain_min_new_records" %}
+            <div class="col-md-4"><label class="form-label" for="{{ f.id_for_label }}">{{ f.label|capfirst }}</label>{{ f }}<div class="form-text">{{ f.help_text }}</div>{% for e in f.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>
+            {% endif %}{% endfor %}
+          </div>
+        </div>
+        <div class="form-section">
+          <h3>Sign-in security</h3>
+          <div class="row g-3">
+            {% for f in form %}{% if f.name == "login_max_attempts" or f.name == "login_lockout_minutes" %}
+            <div class="col-md-4"><label class="form-label" for="{{ f.id_for_label }}">{{ f.label|capfirst }}</label>{{ f }}{% for e in f.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>
+            {% endif %}{% endfor %}
+          </div>
+        </div>
+        <button class="btn btn-primary" type="submit">Save settings</button>
+      </form>
+    </div></div>
+  </div>
+  <div class="col-xl-4">
+    <div class="card"><div class="card-header"><h2>Deployment</h2></div><div class="card-body">
+      <dl class="kv">{% for k, v in deploy.items %}<dt>{{ k }}</dt><dd>{{ v }}</dd>{% endfor %}</dl>
+      <p class="small text-slate mt-3 mb-0">These are set when the system is installed (environment variables, see README). Changing the period or horizon needs the models retrained.</p>
+    </div></div>
+  </div>
+</div>
+{% endblock %}

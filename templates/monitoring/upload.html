@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block title %}Upload monitoring data{% endblock %}
+{% block crumb %}Upload Data{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Upload monitoring data</h1><hr class="accent-rule">
+    <p>Upload a CSV of readings by station and date. Every row is checked for station, parameter, date, unit, plausible range and missing values before anything is stored.</p></div>
+  <div class="d-flex gap-2 flex-wrap">
+    <a class="btn btn-outline-primary" href="{% url 'manual_entry' %}">Enter manually</a>
+    <a class="btn btn-outline-primary" href="{% url 'upload_history' %}">View history</a>
+  </div>
+</div>
+
+{% include "partials/upload_steps.html" with step=1 %}
+<div class="row g-3">
+  <div class="col-xl-7">
+    <div class="card">
+      <div class="card-header"><h2>Choose file</h2></div>
+      <div class="card-body">
+        <form method="post" enctype="multipart/form-data" novalidate>{% csrf_token %}
+          {% if form.non_field_errors %}<div class="alert alert-danger alert-msg">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+          <div class="dropzone mb-1" id="dropzone">
+            <input type="file" name="file" id="id_file" accept=".csv,.txt,text/csv" required aria-describedby="file-help">
+            <svg aria-hidden="true" width="36" height="36" viewBox="0 0 20 20" fill="none" stroke="#1B2A6B" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13V3M6 7l4-4 4 4M3 13v3a1 1 0 001 1h12a1 1 0 001-1v-3"/></svg>
+            <div class="mt-2"><strong>Drag a CSV file here</strong> or click to choose</div>
+            <div class="file-name mt-1" id="file-name" aria-live="polite"></div>
+          </div>
+          <div class="form-text mb-3" id="file-help">CSV, UTF-8, up to 10 MB. Save Excel sheets as “CSV UTF-8” first. <a href="{% url 'upload_template' %}">Download the template</a>.</div>
+          {% if form.file.errors %}<div class="alert alert-danger alert-msg" role="alert"><strong>File not accepted.</strong> {{ form.file.errors|join:" " }} Fix the file and upload it again.</div>{% endif %}
+
+          <h3 class="h5 mt-4">Monitoring period and source</h3>
+          <div class="row g-3">
+            <div class="col-sm-6"><label class="form-label" for="id_period_start">Monitoring period from</label>{{ form.period_start.as_widget }}</div>
+            <div class="col-sm-6"><label class="form-label" for="id_period_end">to</label>{{ form.period_end.as_widget }}</div>
+            <div class="col-12"><label class="form-label" for="id_data_source">Source of data</label>{{ form.data_source.as_widget }}
+              <div class="form-text">Optional. Rows dated outside the period are rejected, which catches wrong files.</div></div>
+          </div>
+          <div class="d-flex gap-2 mt-4">
+            <button class="btn btn-primary" type="submit" data-busy="Validating…">Validate file</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+  <div class="col-xl-5">
+    <div class="card mb-3">
+      <div class="card-header"><h2>File layout</h2></div>
+      <div class="card-body small">
+        <p class="mb-2"><strong>Wide</strong> — one row per station and date, one column per parameter. A unit in brackets is checked:</p>
+        <pre class="bg-light p-2 rounded border mb-3">station,date,ph [pH units],tss [mg/L],...
+SW-2,2026-11-06,7.12,46.3,...</pre>
+        <p class="mb-2"><strong>Long</strong> — one row per reading:</p>
+        <pre class="bg-light p-2 rounded border mb-3">station,date,parameter,value,unit
+SW-2,2026-11-06,tss,46.3,mg/L</pre>
+        <p class="mb-0 text-slate">Dates as YYYY-MM-DD. Empty, NA or “-” counts as missing. “&lt;0.002” (below detection limit) is stored as half the limit.</p>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header"><h2>Stations and parameters</h2></div>
+      <div class="table-responsive"><table class="table small">
+        <thead><tr><th>Code</th><th>Parameters (CSV column)</th></tr></thead>
+        <tbody>{% for s in stations %}<tr><td><strong>{{ s.code }}</strong><br><span class="text-slate">{{ s.name }}</span></td>
+          <td>{% for p in s.parameters.all %}<span class="chip me-1 mb-1">{{ p.key }} · {{ p.unit }}</span>{% endfor %}</td></tr>{% endfor %}</tbody>
+      </table></div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+(function () {
+  const dz = document.getElementById("dropzone"), input = document.getElementById("id_file"), name = document.getElementById("file-name");
+  const show = () => {
+    if (!input.files.length) { name.textContent = ""; return; }
+    const f = input.files[0];
+    name.textContent = `${f.name} · ${(f.size / 1024).toFixed(f.size > 102400 ? 0 : 1)} KB`;
+  };
+  input.addEventListener("change", show);
+  ["dragenter", "dragover"].forEach((e) => dz.addEventListener(e, () => dz.classList.add("drag")));
+  ["dragleave", "drop"].forEach((e) => dz.addEventListener(e, () => dz.classList.remove("drag")));
+})();
+</script>
+{% endblock %}

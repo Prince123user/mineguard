@@ -1,0 +1,99 @@
+{% load static %}<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{% endblock %} · AMP Compliance Risk Monitor</title>
+  <link rel="icon" href="{% static 'favicon.svg' %}" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{% static 'vendor/bootstrap.min.css' %}">
+  <link rel="stylesheet" href="{% static 'css/amp.css' %}">
+  {% block head %}{% endblock %}
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+{% block body %}
+<div class="app">
+  <nav class="sidebar" id="sidebar" aria-label="Main">
+    <div class="brand">
+      <a class="brand-mark" href="{% url 'dashboard' %}"><span class="dot" aria-hidden="true"></span>AMP MONITOR</a>
+      <small>Compliance Risk Monitor</small>
+    </div>
+    <div class="nav-group">
+      {% for i in nav_items %}
+        <a class="side-link{% if i.active %} active{% endif %}" href="{{ i.href }}"{% if i.active %} aria-current="page"{% endif %}>
+          {% include "partials/icon.html" with name=i.icon %}<span>{{ i.label }}</span>
+          {% if i.name == "alerts" and open_alert_count %}<span class="count" aria-label="{{ open_alert_count }} open alerts">{{ open_alert_count }}</span>{% endif %}
+        </a>
+      {% endfor %}
+    </div>
+    {% if admin_nav_items %}
+    <div class="nav-group">
+      <div class="nav-heading">Administration</div>
+      {% for i in admin_nav_items %}
+        <a class="side-link{% if i.active %} active{% endif %}" href="{{ i.href }}"{% if i.active %} aria-current="page"{% endif %}>
+          {% include "partials/icon.html" with name=i.icon %}<span>{{ i.label }}</span>
+        </a>
+      {% endfor %}
+    </div>
+    {% endif %}
+    <div class="sidebar-foot">
+      <strong>{{ AMP.SITE_NAME }}</strong><br>{{ AMP.COMPANY }}<br>{{ AMP.LOCATION }}
+    </div>
+  </nav>
+  <div class="sidebar-backdrop" data-sidebar-close></div>
+
+  <div class="main">
+    <header class="topbar">
+      <button class="icon-btn mobile-bar" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="Open menu" data-sidebar-toggle>
+        <svg width="22" height="22" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14"/></svg>
+      </button>
+      <div class="topbar-title">{% block crumb %}{{ page_label }}{% endblock %}</div>
+      <div class="topbar-actions">
+        {% if can.view_alerts %}
+        <a class="icon-btn" href="{% url 'alerts' %}" aria-label="Alerts not yet acknowledged: {{ open_alert_count|default:0 }}" title="Alerts">
+          {% include "partials/icon.html" with name="bell" %}
+          {% if open_alert_count %}<span class="icon-btn-count">{{ open_alert_count }}</span>{% endif %}
+        </a>
+        {% endif %}
+        <div class="dropdown">
+          <button class="user-chip" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+            <span class="avatar" aria-hidden="true">{{ request.user.first_name|slice:":1"|upper|default:"U" }}{{ request.user.last_name|slice:":1"|upper }}</span>
+            <span class="user-meta"><strong>{{ request.user.get_full_name|default:request.user.email }}</strong><span>{{ request.user.get_role_display }}</span></span>
+            <svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 8l5 5 5-5"/></svg>
+          </button>
+          <ul class="dropdown-menu dropdown-menu-end shadow-sm">
+            <li class="px-3 py-2 small text-slate">{{ request.user.email }}</li>
+            <li><a class="dropdown-item" href="{% url 'account' %}">My account</a></li>
+            <li><hr class="dropdown-divider"></li>
+            <li><form method="post" action="{% url 'logout' %}" class="m-0">{% csrf_token %}<button class="dropdown-item" type="submit">Sign out</button></form></li>
+          </ul>
+        </div>
+      </div>
+    </header>
+    {% if AMP.TEST_COPY %}
+    <div class="test-banner" role="note">
+      {% include "partials/risk_badge_icon_medium.html" %}
+      <span><strong>Test copy.</strong> Alerts from this system are not official compliance notices.</span>
+    </div>
+    {% endif %}
+    <main class="content" id="main" tabindex="-1">
+      {% if messages %}<div class="flash-stack">
+      {% for m in messages %}
+        <div class="flash flash-{% if m.tags == 'error' %}error{% elif m.tags == 'success' %}success{% elif m.tags == 'warning' %}warning{% else %}info{% endif %}" role="{% if m.tags == 'error' %}alert{% else %}status{% endif %}"{% if m.tags == 'success' %} data-autohide{% endif %}>
+          <span>{{ m }}</span>
+          <button type="button" class="flash-close" aria-label="Dismiss" data-dismiss-flash>&times;</button>
+        </div>
+      {% endfor %}</div>{% endif %}
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+</div>
+{% endblock %}
+<script src="{% static 'vendor/bootstrap.bundle.min.js' %}"></script>
+<script src="{% static 'js/app.js' %}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

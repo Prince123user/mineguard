@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Set up{% endblock %}
+{% block body %}
+<div class="login-wrap">
+  <section class="login-side">
+    <div>
+      <div class="brand-mark mb-4"><span class="dot" aria-hidden="true"></span>AMP MONITOR</div>
+      <h1>Welcome</h1>
+      <hr class="accent-rule mb-3">
+      <p>This is a new installation of the AMP Compliance Risk Monitor. Create the first administrator account to get started.</p>
+      <ul class="login-points">
+        <li>The administrator adds stations, verifies limits and creates other accounts</li>
+        <li>This page closes as soon as the first account exists</li>
+      </ul>
+    </div>
+  </section>
+  <section class="login-form">
+    <div class="card" style="max-width: 520px">
+      <div class="card-body p-4 p-md-5">
+        <h2 class="mb-1">Create the administrator</h2>
+        <p class="text-slate mb-4">You can add officers and viewers afterwards.</p>
+        <form method="post" novalidate>{% csrf_token %}
+          {% if form.non_field_errors %}<div class="flash flash-error mb-3"><span>{{ form.non_field_errors|join:" " }}</span></div>{% endif %}
+          <div class="row g-3">
+            {% for f in form %}
+            <div class="{% if f.name == 'first_name' or f.name == 'last_name' %}col-sm-6{% else %}col-12{% endif %}">
+              <label class="form-label" for="{{ f.id_for_label }}">{{ f.label }}</label>
+              {% if f.name == "password" or f.name == "confirm" %}
+                <div class="pw-wrap">{{ f }}<button class="pw-toggle" type="button" data-toggle-password="{{ f.id_for_label }}" aria-pressed="false">Show</button></div>
+              {% else %}{{ f }}{% endif %}
+              {% if f.help_text %}<div class="form-text">{{ f.help_text }}</div>{% endif %}
+              {% for e in f.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+            </div>
+            {% endfor %}
+          </div>
+          <button class="btn btn-primary w-100 mt-4" type="submit" data-busy="Creating…">Create administrator</button>
+        </form>
+      </div>
+    </div>
+  </section>
+</div>
+{% endblock %}

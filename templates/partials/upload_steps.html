@@ -1,0 +1,5 @@
+<ol class="steps" aria-label="Upload steps">
+  <li class="{% if step == 1 %}current{% else %}done{% endif %}"{% if step == 1 %} aria-current="step"{% endif %}><span class="num">{% if step > 1 %}✓{% else %}1{% endif %}</span>Choose file</li>
+  <li class="{% if step == 2 %}current{% elif step > 2 %}done{% endif %}"{% if step == 2 %} aria-current="step"{% endif %}><span class="num">{% if step > 2 %}✓{% else %}2{% endif %}</span>Check validation</li>
+  <li class="{% if step == 3 %}done{% endif %}"><span class="num">{% if step == 3 %}✓{% else %}3{% endif %}</span>Store and predict</li>
+</ol>

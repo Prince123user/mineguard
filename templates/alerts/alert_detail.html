@@ -1,0 +1,81 @@
+{% extends "base.html" %}{% load amp %}
+{% block title %}Alert{% endblock %}
+{% block crumb %}Alerts · Detail{% endblock %}
+{% block content %}
+{% with p=alert.parameter pr=alert.prediction %}
+<div class="page-head">
+  <div>
+    <div class="mb-2">{% risk_badge alert.risk_level "lg" %}</div>
+    <h1>{{ alert.get_kind_display }} · {{ p.name }} at {{ alert.station.code }}</h1><hr class="accent-rule">
+    <p>Raised {{ alert.created_at|date:"d M Y H:i" }}{% if alert.emailed_at %} · emailed{% endif %}{% if alert.reminded_at %} · reminder sent {{ alert.reminded_at|date:"d M Y H:i" }}{% endif %}</p>
+  </div>
+  <a class="btn btn-outline-primary" href="{% url 'alerts' %}">Back to alerts</a>
+</div>
+{% if AMP.TEST_COPY %}<div class="alert alert-warning alert-msg"><strong>Not an official compliance notice.</strong> This alert comes from a test copy of the system used for the study.</div>{% endif %}
+
+<div class="row g-3">
+  <div class="col-xl-7">
+    <div class="card mb-3"><div class="card-header"><h2>What was found</h2></div><div class="card-body">
+      <p>{{ alert.reason }}</p>
+      <dl class="kv">
+        <dt>Parameter</dt><dd>{{ p.name }} <span class="unit">({{ p.unit }})</span></dd>
+        <dt>Station</dt><dd>{{ alert.station }}</dd>
+        <dt>Limit</dt><dd>{{ p.limit_text }}{% if p.limit_basis %} · {{ p.limit_basis }}{% endif %}{% if not p.verified %} <span class="chip chip-warn">Unverified</span>{% endif %}</dd>
+        {% if alert.kind == "exceedance" %}
+          <dt>Reading</dt><dd class="value-high">{{ alert.value|pfmt:p }} {{ p.unit }} on {{ alert.reference_date|date:"d M Y" }}</dd>
+        {% elif pr %}
+          <dt>Last reading (t)</dt><dd>{{ pr.last_value|pfmt:p }} {{ p.unit }} <span class="text-slate">period mean, ending {{ pr.base_period|date:"d M Y" }}</span></dd>
+          <dt>Forecast at t + h</dt><dd>{% if pr.forecast_value is not None %}<span class="{% if pr.forecast_level == 'high' %}value-high{% endif %}">{{ pr.forecast_value|pfmt:p }} {{ p.unit }}</span> (LSTM){% else %}—{% endif %} for the period ending <strong>{{ pr.target_period|date:"d M Y" }}</strong></dd>
+          <dt>Predicted risk</dt><dd>{% risk_badge pr.predicted_level %} {{ pr.run.get_active_classifier_display }}{% if pr.high_probability is not None %}, P(high) {{ pr.high_probability|pct }}{% endif %}</dd>
+          <dt>Baseline</dt><dd>Persistence {{ pr.persistence_value|pfmt:p }} {{ p.unit }}</dd>
+        {% endif %}
+      </dl>
+    </div></div>
+
+    <div class="card mb-3"><div class="card-header"><h2>Recent readings at {{ alert.station.code }}</h2></div>
+      <div class="table-responsive"><table class="table"><thead><tr><th>Sampled</th><th class="num">Value ({{ p.unit }})</th><th>Level</th></tr></thead>
+        <tbody>{% for r in history %}<tr><td>{{ r.sampled_on|date:"d M Y" }}</td><td class="num">{{ r.value|pfmt:p }}</td><td>{% risk_badge r.risk_level %}</td></tr>{% empty %}<tr><td colspan="3" class="empty">No readings.</td></tr>{% endfor %}</tbody></table></div></div>
+
+    {% if importance %}
+    <div class="card"><div class="card-header"><h2>What the model relied on most</h2></div><div class="card-body">
+      {% for i in importance %}
+        <div class="small d-flex justify-content-between"><span>{{ i.label }}</span><span class="tabular">{{ i.mean|num }}</span></div>
+        <div class="bar-track mb-2"><div class="bar" style="width: {% widthratio i.mean importance.0.mean 100 %}%"></div></div>
+      {% endfor %}
+      <p class="notice-assoc mt-3 mb-0">Permutation importance of the {{ run.get_active_classifier_display|lower }} across the test period. These are associations the model learned, not causes of this alert.</p>
+    </div></div>
+    {% endif %}
+  </div>
+
+  <div class="col-xl-5">
+    <div class="card">
+      <div class="card-header"><h2>Acknowledgment</h2></div>
+      <div class="card-body">
+        {% if alert.is_open %}
+          {% if can.acknowledge_alerts %}
+          <form method="post" novalidate>{% csrf_token %}
+            <div class="mb-3"><label class="form-label" for="id_action_taken">Action taken</label>{{ form.action_taken }}
+              <div class="form-text">{{ form.action_taken.help_text }}</div>{% for e in form.action_taken.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>
+            <div class="mb-4"><label class="form-label" for="id_notes">Notes (optional)</label>{{ form.notes }}</div>
+            <button class="btn btn-critical w-100" type="submit">Acknowledge alert</button>
+            <p class="small text-slate mt-2 mb-0">Your name, the date and time, and the action taken are written to the audit log.</p>
+          </form>
+          {% else %}<p class="mb-0">Not yet acknowledged.</p>{% endif %}
+        {% else %}
+          <dl class="kv">
+            <dt>Acknowledged</dt><dd>{{ alert.acknowledged_at|date:"d M Y H:i" }}</dd>
+            <dt>By</dt><dd>{{ alert.acknowledged_by }}</dd>
+            <dt>Action taken</dt><dd>{{ alert.action_taken|linebreaksbr }}</dd>
+            {% if alert.ack_notes %}<dt>Notes</dt><dd>{{ alert.ack_notes|linebreaksbr }}</dd>{% endif %}
+          </dl>
+        {% endif %}
+        <hr>
+        <dl class="kv small mb-0">
+          <dt>First opened</dt><dd>{% if alert.opened_at %}{{ alert.opened_at|date:"d M Y H:i" }} by {{ alert.opened_by }}{% else %}—{% endif %}</dd>
+        </dl>
+      </div>
+    </div>
+  </div>
+</div>
+{% endwith %}
+{% endblock %}

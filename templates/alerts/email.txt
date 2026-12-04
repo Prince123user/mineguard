@@ -1,0 +1,12 @@
+{% load amp %}{% autoescape off %}{% if AMP.TEST_COPY %}TEST COPY — NOT AN OFFICIAL COMPLIANCE NOTICE.
+This message comes from a test copy of the AMP Compliance Risk Monitor used for a study.
+
+{% endif %}{% if reminder %}REMINDER: the alert(s) below have not been opened yet.
+{% endif %}{{ AMP.SITE_NAME }} · {{ AMP.COMPANY }}
+
+{% for a in alerts %}[{{ a.get_kind_display|upper }}] {{ a.parameter.name }} at {{ a.station.code }} · {{ a.reference_date|date:"d M Y" }}
+{{ a.reason }}
+Open and acknowledge: {{ links|get:a.pk }}
+
+{% endfor %}Sign in to acknowledge each alert and record the action taken.
+{% endautoescape %}

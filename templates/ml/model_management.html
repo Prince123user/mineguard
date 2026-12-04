@@ -1,0 +1,114 @@
+{% extends "base.html" %}{% load amp %}
+{% block title %}Model management{% endblock %}
+{% block crumb %}Administration · Model Management{% endblock %}
+{% block head %}{% if running %}<meta http-equiv="refresh" content="10">{% endif %}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Model management</h1><hr class="accent-rule">
+    <p>Retrain the three classifiers and the LSTM when enough new records have been added. Records are split by date into training, validation and test sets before any imputation or scaling; those steps are fitted on training data only.</p></div>
+  <form method="post" action="{% url 'model_retrain' %}">{% csrf_token %}
+    <button class="btn btn-primary" type="submit" data-busy="Starting…"{% if running %} disabled{% endif %}>{% if running %}Training…{% else %}Retrain models{% endif %}</button>
+  </form>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-md-4"><div class="card tile {% if retrain.due %}t-medium{% endif %}">
+    <div class="label-cap">New or changed records since last run</div>
+    <div class="metric">{{ retrain.new_records }}</div>
+    <div class="sub">{% if retrain.due %}Retraining suggested (threshold {{ retrain.threshold }}){% else %}Retraining suggested at {{ retrain.threshold }}{% endif %}</div></div></div>
+  <div class="col-md-4"><div class="card tile">
+    <div class="label-cap">Active run</div>
+    <div class="metric">{% if run %}#{{ run.pk }}{% else %}—{% endif %}</div>
+    <div class="sub">{% if run %}{{ run.created_at|date:"d M Y H:i" }} · {{ run.get_active_classifier_display }}{% else %}No model trained yet{% endif %}</div></div></div>
+  <div class="col-md-4"><div class="card tile">
+    <div class="label-cap">Setup</div>
+    <div class="metric" style="font-size:1.6rem">{{ AMP.PERIOD }} · h={{ AMP.HORIZON }}</div>
+    <div class="sub">Period (M = month) · horizon · LSTM window {{ AMP.LOOKBACK }} periods</div></div></div>
+</div>
+
+{% if run and run.status == "failed" %}<div class="alert alert-danger alert-msg"><strong>Run #{{ run.pk }} failed:</strong> {{ run.error }}</div>{% endif %}
+
+{% if run and run.status == "succeeded" %}{% with m=run.metrics %}
+<div class="card mb-3">
+  <div class="card-header"><h2>Run #{{ run.pk }} · date-based split</h2>
+    {% if not run.is_active %}<form class="ms-auto" method="post" action="{% url 'model_activate' run.pk %}">{% csrf_token %}<button class="btn btn-outline-primary btn-sm">Make this run active</button></form>{% endif %}</div>
+  <div class="table-responsive"><table class="table">
+    <thead><tr><th>Set</th><th>Target periods</th><th class="num">Rows</th><th class="num">Low</th><th class="num">Medium</th><th class="num">High</th></tr></thead>
+    <tbody>
+      <tr><td>Training</td><td>up to {{ m.split.train.until }}</td><td class="num">{{ m.split.train.rows }}</td><td class="num">{{ m.split.train.classes.low }}</td><td class="num">{{ m.split.train.classes.medium }}</td><td class="num">{{ m.split.train.classes.high }}</td></tr>
+      <tr><td>Validation</td><td>to {{ m.split.validation.until }}</td><td class="num">{{ m.split.validation.rows }}</td><td class="num">{{ m.split.validation.classes.low }}</td><td class="num">{{ m.split.validation.classes.medium }}</td><td class="num">{{ m.split.validation.classes.high }}</td></tr>
+      <tr><td>Test</td><td>after {{ m.split.test.from_after }}</td><td class="num">{{ m.split.test.rows }}</td><td class="num">{{ m.split.test.classes.low }}</td><td class="num">{{ m.split.test.classes.medium }}</td><td class="num">{{ m.split.test.classes.high }}</td></tr>
+    </tbody></table></div>
+  <div class="card-body small text-slate pt-2">Each row is labelled with the risk level of the next period (t + h), not the current one. Settings for each classifier were chosen on the validation set; the test set was used only for the figures below.</div>
+</div>
+
+<div class="card mb-3">
+  <div class="card-header"><h2>Classifiers · risk level at t + h (test set)</h2></div>
+  <div class="table-responsive"><table class="table">
+    <thead><tr><th>Model</th><th class="num">Macro F1</th><th class="num">High-risk recall</th><th class="num">Accuracy</th><th class="num">Macro precision</th><th class="num">Validation macro F1</th><th>Use for dashboard</th></tr></thead>
+    <tbody>
+    {% for k, name in classifiers.items %}{% with r=m.classifiers|get:k %}
+      <tr><td><strong>{{ name }}</strong>{% if run.active_classifier == k %} <span class="chip chip-ok">In use</span>{% endif %}<br><span class="small text-slate">{% for pk, pv in r.params.items %}{{ pk }}={{ pv|default_if_none:"none" }} {% endfor %}</span></td>
+        <td class="num"><strong>{{ r.test.macro_f1|num }}</strong></td><td class="num"><strong>{{ r.test.high_recall|num }}</strong></td>
+        <td class="num">{{ r.test.accuracy|num }}</td><td class="num">{{ r.test.macro_precision|num }}</td><td class="num">{{ r.validation_macro_f1|num }}</td>
+        <td>{% if run.active_classifier != k %}<form method="post" action="{% url 'model_activate' run.pk %}">{% csrf_token %}<input type="hidden" name="classifier" value="{{ k }}"><button class="btn btn-outline-primary btn-sm">Use this</button></form>{% endif %}</td></tr>
+    {% endwith %}{% endfor %}
+    {% with b=m.classifiers.baseline_majority %}<tr class="text-slate"><td>Baseline: {{ b.name }}</td><td class="num">{{ b.test.macro_f1|num }}</td><td class="num">{{ b.test.high_recall|num }}</td><td class="num">{{ b.test.accuracy|num }}</td><td class="num">{{ b.test.macro_precision|num }}</td><td></td><td></td></tr>{% endwith %}
+    {% with b=m.classifiers.baseline_same_level %}<tr class="text-slate"><td>Baseline: {{ b.name }}</td><td class="num">{{ b.test.macro_f1|num }}</td><td class="num">{{ b.test.high_recall|num }}</td><td class="num">{{ b.test.accuracy|num }}</td><td class="num">{{ b.test.macro_precision|num }}</td><td></td><td></td></tr>{% endwith %}
+    </tbody></table></div>
+  <div class="card-body">
+    <div class="row g-4">
+    {% for k, name in classifiers.items %}{% with r=m.classifiers|get:k %}
+      <div class="col-lg-4">
+        <h3 class="h6 label-cap">{{ name }} · confusion matrix</h3>
+        <table class="table table-sm conf-matrix small mb-3"><thead><tr><th>Actual ↓ / Predicted →</th><th>Low</th><th>Med.</th><th>High</th></tr></thead>
+          <tbody>{% for row in r.test.confusion_matrix %}<tr><th>{% cycle "Low" "Medium" "High" %}</th>{% for c in row %}<td>{{ c }}</td>{% endfor %}</tr>{% endfor %}</tbody></table>
+        <h3 class="h6 label-cap">Permutation importance</h3>
+        {% for i in r.importance|slice:":6" %}
+          <div class="small d-flex justify-content-between"><span>{{ i.label }}</span><span class="tabular">{{ i.mean|num }}</span></div>
+          <div class="bar-track mb-2"><div class="bar" style="width: {% widthratio i.mean r.importance.0.mean 100 %}%"></div></div>
+        {% endfor %}
+      </div>
+    {% endwith %}{% endfor %}
+    </div>
+    <p class="notice-assoc mt-3 mb-0">Permutation importance shows which inputs the model relied on: how much macro F1 drops on the test set when an input is shuffled. These are associations in the data, not causes.</p>
+  </div>
+</div>
+
+<div class="card mb-3">
+  <div class="card-header"><h2>Forecaster · value at t + h (test set)</h2></div>
+  {% if m.lstm.available %}
+  <div class="table-responsive"><table class="table">
+    <thead><tr><th>Parameter</th><th>Unit</th><th class="num">LSTM MAE</th><th class="num">LSTM RMSE</th><th class="num">Persistence MAE</th><th class="num">Persistence RMSE</th><th class="num">Seasonal naive MAE</th><th class="num">Seasonal naive RMSE</th><th class="num">Test rows</th></tr></thead>
+    <tbody>{% for key, r in m.lstm.per_parameter.items %}
+      <tr><td>{{ r.name }}</td><td class="nowrap">{{ r.unit }}</td>
+        <td class="num"><strong>{{ r.lstm.mae|num:4 }}</strong></td><td class="num"><strong>{{ r.lstm.rmse|num:4 }}</strong></td>
+        <td class="num">{{ r.persistence.mae|num:4 }}</td><td class="num">{{ r.persistence.rmse|num:4 }}</td>
+        <td class="num">{{ r.seasonal_naive.mae|num:4 }}</td><td class="num">{{ r.seasonal_naive.rmse|num:4 }}</td><td class="num">{{ r.lstm.n }}</td></tr>
+    {% endfor %}</tbody></table></div>
+  <div class="card-body small text-slate pt-2">Errors are in each parameter's own unit, so they are reported per parameter. Early stopping on the validation set ran {{ m.lstm.epochs_run }} epochs.</div>
+  {% else %}<div class="card-body">LSTM not trained: {{ m.lstm.reason }}</div>{% endif %}
+</div>
+
+<div class="card mb-3">
+  <div class="card-header"><h2>Alert quality (test period)</h2></div>
+  <div class="table-responsive"><table class="table">
+    <thead><tr><th>Early warning raised when…</th><th class="num">Warnings</th><th class="num">Actual exceedances</th><th class="num">False Alarm Rate</th><th class="num">Missed Exceedance Rate</th></tr></thead>
+    <tbody>
+      {% with a=m.alerts.classifier_only %}<tr><td>Classifier predicts high</td><td class="num">{{ a.warnings }}</td><td class="num">{{ a.exceedances }}</td><td class="num">{{ a.false_alarm_rate|pct:1 }}</td><td class="num">{{ a.missed_exceedance_rate|pct:1 }}</td></tr>{% endwith %}
+      {% with a=m.alerts.classifier_or_forecast %}<tr><td>Classifier predicts high <em>or</em> LSTM forecast outside the limit (as used live)</td><td class="num">{{ a.warnings }}</td><td class="num">{{ a.exceedances }}</td><td class="num">{{ a.false_alarm_rate|pct:1 }}</td><td class="num">{{ a.missed_exceedance_rate|pct:1 }}</td></tr>{% endwith %}
+    </tbody></table></div>
+  <div class="card-body small text-slate pt-2">False Alarm Rate = warnings not followed by an exceedance ÷ all warnings. Missed Exceedance Rate = exceedances with no warning ÷ all exceedances. Checked against the actual readings in the test period.</div>
+</div>
+{% endwith %}{% endif %}
+
+<div class="card">
+  <div class="card-header"><h2>Training runs</h2></div>
+  <div class="table-responsive"><table class="table table-hover">
+    <thead><tr><th>Run</th><th>Started</th><th>By</th><th class="num">Readings</th><th>Status</th><th></th></tr></thead>
+    <tbody>{% for r in runs %}
+      <tr><td>#{{ r.pk }}{% if r.is_active %} <span class="chip chip-ok">Active</span>{% endif %}</td><td>{{ r.created_at|date:"d M Y H:i" }}</td><td>{{ r.started_by|default:"command line" }}</td>
+        <td class="num">{{ r.n_readings }}</td><td>{{ r.get_status_display }}</td><td>{% if r.status != "running" %}<a href="?run={{ r.pk }}">View results</a>{% endif %}</td></tr>
+    {% empty %}<tr><td colspan="6" class="empty">No training runs yet.</td></tr>{% endfor %}</tbody></table></div>
+</div>
+{% endblock %}

@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Not allowed{% endblock %}
+{% block content %}
+<div class="card"><div class="card-body p-4">
+  <h1>Not available for your role</h1>
+  <hr class="accent-rule mb-3">
+  <p class="text-slate">Your role ({{ request.user.get_role_display }}) does not include this function. Ask an administrator if you need access.</p>
+  <a class="btn btn-primary" href="{% url 'dashboard' %}">Back to dashboard</a>
+</div></div>
+{% endblock %}

@@ -1,0 +1,88 @@
+:root {
+  --sidebar-bg: #0f172a;
+  --accent: #0f766e;
+}
+
+body {
+  background: #f1f5f9;
+  font-family: "Segoe UI", system-ui, sans-serif;
+}
+
+.sidebar {
+  width: 260px;
+  background: var(--sidebar-bg);
+  flex-shrink: 0;
+}
+
+.brand-mark {
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+  background: var(--accent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+}
+
+.sidebar-link {
+  color: #94a3b8 !important;
+  border-radius: 8px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.sidebar-link:hover,
+.sidebar-link.active {
+  background: #1e293b;
+  color: #f8fafc !important;
+}
+
+.role-pill {
+  background: #ecfdf5;
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.kpi-card {
+  border-radius: 12px;
+}
+
+.shap-bar {
+  height: 8px;
+  background: #e2e8f0;
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.shap-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+
+.dropzone {
+  border: 2px dashed #cbd5e1;
+  border-radius: 12px;
+  background: #f8fafc;
+}
+
+#siteMap {
+  height: 220px;
+  border-radius: 8px;
+}
+
+.alert-row.selected {
+  background: #f8fafc;
+}
+
+.alert-row.unread {
+  border-left: 3px solid var(--accent);
+}
+
+@media (max-width: 992px) {
+  .sidebar {
+    display: none;
+  }
+}

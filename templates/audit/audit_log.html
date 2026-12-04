@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Audit log{% endblock %}
+{% block crumb %}Administration · Audit Log{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Audit log</h1><hr class="accent-rule">
+  <p>Who uploaded, acknowledged or changed what, and when. Entries cannot be edited or deleted.</p></div>
+  <form method="get" class="d-flex gap-2 flex-wrap align-items-end">
+    <div><label class="form-label" for="aa">Action</label><select class="form-select" name="action" id="aa"><option value="">All</option>
+      {% for g in groups %}<option value="{{ g }}"{% if f.action == g %} selected{% endif %}>{{ g|title }}</option>{% endfor %}</select></div>
+    <div><label class="form-label" for="au">User</label><input class="form-control" name="user" id="au" value="{{ f.user }}" placeholder="email"></div>
+    <div><label class="form-label" for="af">From</label><input class="form-control" type="date" name="from" id="af" value="{{ f.from }}"></div>
+    <div><label class="form-label" for="at">To</label><input class="form-control" type="date" name="to" id="at" value="{{ f.to }}"></div>
+    <button class="btn btn-primary" type="submit">Apply</button>
+  </form></div>
+<div class="card"><div class="table-responsive"><table class="table">
+  <thead><tr><th>Date and time</th><th>User</th><th>Action</th><th>Object</th><th>Details</th><th>IP</th></tr></thead>
+  <tbody>{% for e in page %}
+    <tr><td class="text-nowrap">{{ e.created_at|date:"d M Y H:i:s" }}</td><td>{{ e.user_label }}</td><td><code>{{ e.action }}</code></td>
+      <td class="small">{% if e.object_type %}{{ e.object_type|capfirst }} #{{ e.object_id }}<br><span class="text-slate">{{ e.object_label|truncatechars:70 }}</span>{% endif %}</td>
+      <td class="small" style="max-width:420px">{% if e.details %}<details><summary>Show</summary><pre class="small mb-0" style="white-space:pre-wrap">{{ e.details|pprint }}</pre></details>{% endif %}</td>
+      <td class="small">{{ e.ip_address|default:"" }}</td></tr>
+  {% empty %}<tr><td colspan="6" class="empty">No entries.</td></tr>{% endfor %}</tbody></table></div></div>
+{% include "partials/pager.html" %}
+{% endblock %}

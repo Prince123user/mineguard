@@ -1,0 +1,26 @@
+{% load amp %}
+<div class="row g-3 mb-3">
+  <div class="col-6 col-md-3"><div class="card tile"><div class="label-cap">Readings</div><div class="metric">{{ rep.totals.readings }}</div></div></div>
+  <div class="col-6 col-md-3"><div class="card tile t-high"><div class="label-cap">Readings outside limit</div><div class="metric">{{ rep.totals.exceedances }}</div></div></div>
+  <div class="col-6 col-md-3"><div class="card tile"><div class="label-cap">Alerts</div><div class="metric">{{ rep.totals.alerts }}</div></div></div>
+  <div class="col-6 col-md-3"><div class="card tile t-medium"><div class="label-cap">Not acknowledged</div><div class="metric">{{ rep.totals.open_alerts }}</div></div></div>
+</div>
+<div class="card mb-3"><div class="card-header"><h2>Readings</h2></div><div class="table-responsive"><table class="table">
+  <thead><tr><th>Station</th><th>Parameter</th><th>Limit</th><th class="num">n</th><th class="num">Min</th><th class="num">Mean</th><th class="num">Max</th><th class="num">Low</th><th class="num">Medium</th><th class="num">High</th></tr></thead>
+  <tbody>{% for r in rep.readings %}{% with p=r.parameter %}
+    <tr><td>{{ r.station.code }}</td><td>{{ p.name }} <span class="unit">{{ p.unit }}</span></td><td class="small">{{ p.limit_text }}</td>
+      <td class="num">{{ r.n }}</td><td class="num">{{ r.min|pfmt:p }}</td><td class="num">{{ r.mean|pfmt:p }}</td><td class="num {% if r.high %}value-high{% endif %}">{{ r.max|pfmt:p }}</td>
+      <td class="num">{{ r.low }}</td><td class="num">{{ r.medium }}</td><td class="num {% if r.high %}value-high{% endif %}">{{ r.high }}</td></tr>
+  {% endwith %}{% empty %}<tr><td colspan="10" class="empty">No readings in this period.</td></tr>{% endfor %}</tbody></table></div></div>
+<div class="card mb-3"><div class="card-header"><h2>Predicted risk levels</h2></div><div class="table-responsive"><table class="table">
+  <thead><tr><th>Station</th><th>Parameter</th><th>Predicted period ends</th><th>Predicted risk</th><th class="num">LSTM forecast</th><th>Limit</th><th>Predicted on</th></tr></thead>
+  <tbody>{% for pr in rep.predictions %}{% with p=pr.parameter %}
+    <tr><td>{{ pr.station.code }}</td><td>{{ p.name }}</td><td>{{ pr.target_period|date:"d M Y" }}</td><td>{% risk_badge pr.predicted_level %}</td>
+      <td class="num">{% if pr.forecast_value is not None %}{{ pr.forecast_value|pfmt:p }} {{ p.unit }}{% else %}—{% endif %}</td><td class="small">{{ p.limit_text }}</td><td>{{ pr.created_at|date:"d M Y" }}</td></tr>
+  {% endwith %}{% empty %}<tr><td colspan="7" class="empty">No predictions were made in this period.</td></tr>{% endfor %}</tbody></table></div></div>
+<div class="card"><div class="card-header"><h2>Alerts</h2></div><div class="table-responsive"><table class="table">
+  <thead><tr><th>Raised</th><th>Risk</th><th>Type</th><th>Station</th><th>Parameter</th><th>Date</th><th>Acknowledged</th><th>Action taken</th></tr></thead>
+  <tbody>{% for a in rep.alerts %}
+    <tr><td>{{ a.created_at|date:"d M Y H:i" }}</td><td>{% risk_badge a.risk_level %}</td><td>{{ a.get_kind_display }}</td><td>{{ a.station.code }}</td><td>{{ a.parameter.name }}</td>
+      <td>{{ a.reference_date|date:"d M Y" }}</td><td>{% if a.acknowledged_at %}{{ a.acknowledged_at|date:"d M Y H:i" }}<br><span class="small text-slate">{{ a.acknowledged_by }}</span>{% else %}Not yet{% endif %}</td><td class="small">{{ a.action_taken }}</td></tr>
+  {% empty %}<tr><td colspan="8" class="empty">No alerts in this period.</td></tr>{% endfor %}</tbody></table></div></div>

@@ -1,0 +1,50 @@
+{% extends "base.html" %}{% load amp %}
+{% block title %}Predictions and forecasts{% endblock %}
+{% block crumb %}Predictions & Forecasts{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Predictions and forecasts</h1><hr class="accent-rule">
+    <p>Two separate pipelines. The <strong>classifiers</strong> predict the risk level at t + h; the <strong>LSTM</strong> forecasts the value at t + h, compared directly with the limit. Each is shown with its unit, date and limit.</p></div>
+  <form method="get" class="d-flex gap-2 align-items-end">
+    <div><label class="form-label" for="ps">Station</label>
+      <select class="form-select" name="station" id="ps"><option value="">All stations</option>
+        {% for s in stations %}<option value="{{ s.code }}"{% if s == station %} selected{% endif %}>{{ s.code }}</option>{% endfor %}</select></div>
+    <button class="btn btn-primary" type="submit">Apply</button>
+  </form>
+</div>
+{% if run %}
+<div class="card mb-3"><div class="card-body d-flex flex-wrap gap-4 small">
+  <div><div class="label-cap">Model run</div>#{{ run.pk }} · trained {{ run.created_at|date:"d M Y H:i" }}</div>
+  <div><div class="label-cap">Risk shown on dashboard</div>{{ run.get_active_classifier_display }}</div>
+  <div><div class="label-cap">Period · horizon</div>{% if run.period == "M" %}Monthly{% elif run.period == "Q" %}Quarterly{% elif run.period == "W" %}Weekly{% else %}Daily{% endif %} means · h = {{ run.horizon }}</div>
+  <div><div class="label-cap">Forecaster</div>{% if run.lstm_available %}LSTM{% else %}Not available — persistence baseline only{% endif %}</div>
+</div></div>
+{% endif %}
+<div class="card"><div class="table-responsive"><table class="table">
+  <thead>
+    <tr><th rowspan="2">Station</th><th rowspan="2">Parameter</th><th rowspan="2">Limit</th><th rowspan="2" class="num">Period mean at t</th><th rowspan="2">Predicted period ends</th>
+      <th colspan="3" class="text-center">Risk level at t + h (classifiers)</th><th colspan="3" class="text-center">Value at t + h (forecaster)</th></tr>
+    <tr>{% for k, name in classifiers.items %}<th>{{ name }}{% if run.active_classifier == k %} ★{% endif %}</th>{% endfor %}
+      <th class="num">LSTM</th><th class="num">Persistence</th><th class="num">Seasonal naive</th></tr>
+  </thead>
+  <tbody>
+  {% for pr in preds %}{% with p=pr.parameter %}
+    <tr>
+      <td>{{ pr.station.code }}</td>
+      <td>{{ p.name }} <span class="unit">{{ p.unit }}</span></td>
+      <td class="small">{{ p.limit_text }}</td>
+      <td class="num">{{ pr.last_value|pfmt:p }}</td>
+      <td class="nowrap">{{ pr.target_period|date:"d M Y" }}</td>
+      {% for k, name in classifiers.items %}
+      <td>{% risk_badge pr|level:k %}{% with probs=pr.probabilities|get:k %}{% if probs %}<div class="small text-slate mt-1">P(high) {{ probs.2|pct }}</div>{% endif %}{% endwith %}</td>
+      {% endfor %}
+      <td class="num {% if pr.forecast_level == 'high' %}value-high{% elif pr.forecast_level == 'medium' %}value-medium{% endif %}">{% if pr.forecast_value is not None %}{{ pr.forecast_value|pfmt:p }}{% if pr.forecast_level == 'high' %} <span class="small">(outside limit)</span>{% endif %}{% else %}—{% endif %}</td>
+      <td class="num">{{ pr.persistence_value|pfmt:p }}</td>
+      <td class="num">{{ pr.seasonal_value|pfmt:p }}</td>
+    </tr>
+  {% endwith %}{% empty %}
+    <tr><td colspan="11" class="empty">No predictions yet. Predictions appear after data is stored and a model has been trained.</td></tr>
+  {% endfor %}
+  </tbody></table></div></div>
+<p class="small text-slate mt-3">★ = classifier used for the dashboard and early-warning alerts. Persistence carries the value at t forward; seasonal naive repeats the same period one year earlier. Both are baselines the LSTM should beat.</p>
+{% endblock %}

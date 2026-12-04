@@ -1,0 +1,4 @@
+# This is a Django app; Apache must not serve its source, data or secret key.
+# Every request to /mineguard/... is sent to the Django server on port 8000.
+Options -Indexes
+RedirectMatch 302 ^/mineguard(/.*)?$ http://localhost:8000$1

@@ -1,0 +1,16 @@
+.venv/
+__pycache__/
+*.pyc
+var/
+legacy/node_modules/
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+
+# Working files, not source (kept on disk only)
+legacy/_docx_extract/
+legacy/_docx_text.txt
+legacy/_temp_doc.zip
+legacy/storage/reports/*
+!legacy/storage/reports/.gitkeep

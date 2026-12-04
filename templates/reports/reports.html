@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Reports{% endblock %}
+{% block crumb %}Reports{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Reports</h1><hr class="accent-rule">
+  <p>Summary of readings, risk levels and alerts for a chosen period. Export as CSV, Excel, or a printable page (use the browser's Save as PDF).</p></div></div>
+<div class="card mb-3"><div class="card-body">
+  <form method="get" class="row g-3 align-items-end" novalidate>
+    {% if form.non_field_errors %}<div class="col-12"><div class="alert alert-danger alert-msg mb-0">{{ form.non_field_errors|join:" " }}</div></div>{% endif %}
+    <div class="col-sm-4 col-lg-3"><label class="form-label" for="id_start">From</label>{{ form.start }}</div>
+    <div class="col-sm-4 col-lg-3"><label class="form-label" for="id_end">To</label>{{ form.end }}</div>
+    <div class="col-sm-4 col-lg-3"><label class="form-label" for="id_station">Station</label>{{ form.station }}</div>
+    <div class="col-lg-3"><button class="btn btn-primary w-100" type="submit">Show summary</button></div>
+  </form>
+</div></div>
+{% if rep %}
+<div class="d-flex flex-wrap gap-2 align-items-center mb-3">
+  <h2 class="m-0 me-auto">{{ rep.title }}</h2>
+  <a class="btn btn-outline-primary" href="?{{ query }}&export=csv">Export CSV</a>
+  <a class="btn btn-outline-primary" href="?{{ query }}&export=xlsx">Export Excel</a>
+  <a class="btn btn-primary" href="?{{ query }}&export=print" target="_blank" rel="noopener">Printable report</a>
+</div>
+{% include "reports/_body.html" %}
+{% endif %}
+{% endblock %}

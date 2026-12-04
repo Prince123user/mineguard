@@ -1,0 +1,60 @@
+{% extends "base.html" %}{% load amp %}
+{% block title %}Validation result{% endblock %}
+{% block crumb %}Upload Data · Validation{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Validation result</h1><hr class="accent-rule">
+    <p>{{ batch.file_name|default:"Manual entry" }} · {{ batch.created_at|date:"d M Y H:i" }} by {{ batch.uploaded_by }}{% if batch.data_source %} · {{ batch.data_source }}{% endif %}{% if batch.period_start %} · period {{ batch.period_start|date:"d M Y" }} – {{ batch.period_end|date:"d M Y" }}{% endif %}</p></div>
+  <span class="chip {% if batch.status == 'stored' %}chip-ok{% endif %}">{{ batch.get_status_display }}</span>
+</div>
+
+{% include "partials/upload_steps.html" with step=step %}
+<div class="card mb-3"><div class="card-body">
+  <div class="row g-3">
+    <div class="col-6 col-md-3"><div class="summary-stat"><div class="label-cap">Readings checked</div><div class="metric">{{ batch.total_rows }}</div></div></div>
+    <div class="col-6 col-md-3"><div class="summary-stat s-valid"><div class="label-cap">Valid</div><div class="metric">{{ batch.valid_rows }}</div></div></div>
+    <div class="col-6 col-md-3"><div class="summary-stat s-missing"><div class="label-cap">Missing</div><div class="metric">{{ batch.missing_rows }}</div></div></div>
+    <div class="col-6 col-md-3"><div class="summary-stat s-rejected"><div class="label-cap">Rejected</div><div class="metric">{{ batch.rejected_rows }}</div></div></div>
+  </div>
+  {% for w in batch.file_warnings %}<div class="alert alert-warning alert-msg mt-3 mb-0 small">{{ w }}</div>{% endfor %}
+  {% if batch.status == "validated" %}
+  <div class="d-flex flex-wrap gap-2 align-items-center mt-4">
+    <form method="post" action="{% url 'upload_store' batch.pk %}">{% csrf_token %}
+      <button class="btn btn-primary" type="submit" data-busy="Storing and predicting…"{% if not batch.valid_rows %} disabled{% endif %}>Store and predict</button>
+    </form>
+    <form method="post" action="{% url 'upload_discard' batch.pk %}" data-confirm="Discard this upload? Nothing from it will be stored.">{% csrf_token %}
+      <button class="btn btn-outline-primary" type="submit">Discard and re-upload</button>
+    </form>
+    <span class="small text-slate">Stores the {{ batch.valid_rows }} valid reading{{ batch.valid_rows|pluralize }}, checks them against the limits, predicts t + h and raises any alerts. Missing and rejected rows are not stored.</span>
+  </div>
+  {% endif %}
+</div></div>
+
+<div class="card">
+  <div class="card-header"><h2>Row-by-row check</h2>
+    <div class="ms-auto btn-group" role="group" aria-label="Rows to show">
+      <a class="btn btn-sm {% if show == 'problems' %}btn-primary{% else %}btn-outline-primary{% endif %}" href="?show=problems">Problems only</a>
+      <a class="btn btn-sm {% if show == 'all' %}btn-primary{% else %}btn-outline-primary{% endif %}" href="?show=all">All rows</a>
+    </div>
+  </div>
+  {% if batch.source == "csv" and batch.valid_rows > 200 and show == "all" %}<div class="px-3 pt-3 small text-slate">Showing the first 200 valid rows; all {{ batch.valid_rows }} will be stored.</div>{% endif %}
+  <div class="table-responsive">
+    <table class="table">
+      <thead><tr><th>Line</th><th>Station</th><th>Date</th><th>Parameter</th><th class="num">Value</th><th>Unit</th><th>Check</th><th>Level</th><th>Message</th></tr></thead>
+      <tbody>
+      {% for r in rows %}
+        <tr class="{% if r.status == 'rejected' %}row-rejected{% elif r.status == 'missing' %}row-missing{% endif %}">
+          <td>{{ r.line }}</td><td>{{ r.station }}</td><td class="nowrap">{{ r.iso_date|default:r.date }}</td><td>{{ r.parameter }}</td>
+          <td class="num">{{ r.raw_value|default:"—" }}</td><td class="nowrap">{{ r.unit }}</td>
+          <td><strong>{% if r.status == 'valid' %}Valid{% elif r.status == 'missing' %}Missing{% else %}Rejected{% endif %}</strong></td>
+          <td>{% if r.risk and r.status == "valid" %}{% risk_badge r.risk %}{% endif %}</td>
+          <td class="small">{{ r.message }}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="9" class="empty">No problems found — every reading is valid.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

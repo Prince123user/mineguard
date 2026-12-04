@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Sign in{% endblock %}
+{% block body %}
+<div class="login-wrap">
+  <section class="login-side">
+    <div>
+      <div class="brand-mark mb-4"><span class="dot" aria-hidden="true"></span>AMP MONITOR</div>
+      <h1>Compliance Risk Monitor</h1>
+      <hr class="accent-rule mb-3">
+      <p>Predicts the compliance risk of each monitored parameter at the next monitoring period and warns before a DENR or ECC limit is exceeded.</p>
+      <ul class="login-points">
+        <li>Risk level at t + h for every station and parameter</li>
+        <li>Exceedance and early-warning alerts with acknowledgment</li>
+        <li>Exportable reports and a full audit log</li>
+      </ul>
+    </div>
+    <div class="small" style="color:rgba(255,255,255,.75)">{{ AMP.SITE_NAME }}<br>{{ AMP.COMPANY }}<br>{{ AMP.LOCATION }}</div>
+  </section>
+  <section class="login-form">
+    <div class="card">
+      <div class="card-body p-4 p-md-5">
+        <h2 class="mb-1">Sign in</h2>
+        <p class="text-slate mb-4">Use the account your administrator created for you.</p>
+        {% if locked %}
+          <div class="flash flash-error mb-3" role="alert"><span>Too many failed attempts for this account. Try again in {{ minutes }} minutes, or ask an administrator.</span></div>
+        {% elif form.errors %}
+          <div class="flash flash-error mb-3" role="alert"><span>That email and password did not match an active account.</span></div>
+        {% endif %}
+        <form method="post" novalidate>{% csrf_token %}
+          <div class="mb-3">
+            <label class="form-label" for="id_username">Email</label>
+            <input class="form-control" type="email" name="username" id="id_username" autocomplete="username" required autofocus value="{{ form.username.value|default:'' }}">
+          </div>
+          <div class="mb-4">
+            <label class="form-label" for="id_password">Password</label>
+            <div class="pw-wrap">
+              <input class="form-control" type="password" name="password" id="id_password" autocomplete="current-password" required>
+              <button class="pw-toggle" type="button" data-toggle-password="id_password" aria-pressed="false" aria-label="Show password">Show</button>
+            </div>
+          </div>
+          <input type="hidden" name="next" value="{{ next }}">
+          <button class="btn btn-primary w-100" type="submit" data-busy="Signing in…">Sign in</button>
+        </form>
+        <p class="small text-slate mt-4 mb-0">Forgot your password? Ask an administrator to reset it in Users and Roles.</p>
+        {% if AMP.TEST_COPY %}
+        <p class="mt-3 mb-0 small" style="color:var(--medium)"><strong>Test copy.</strong> Alerts from this system are not official compliance notices.</p>
+        {% endif %}
+      </div>
+    </div>
+  </section>
+</div>
+{% endblock %}

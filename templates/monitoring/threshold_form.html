@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Edit {{ param.name }}{% endblock %}
+{% block crumb %}Administration · Regulatory Thresholds{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>{{ param.name }} <span class="unit">({{ param.unit }})</span></h1><hr class="accent-rule">
+  <p>Last changed {{ param.updated_at|date:"d M Y H:i" }}{% if param.updated_by %} by {{ param.updated_by }}{% endif %}. Every change is written to the audit log.</p></div></div>
+<div class="card" style="max-width: 860px"><div class="card-body">
+<form method="post" novalidate>{% csrf_token %}
+  {% if form.non_field_errors %}<div class="alert alert-danger alert-msg">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+  <h3 class="h5">Limits and medium-risk cutoffs</h3>
+  <div class="row g-3 mb-4">
+    {% for f in form %}{% if f.name in "lower_limit warn_lower warn_upper upper_limit" %}
+    <div class="col-sm-6 col-lg-3"><label class="form-label" for="{{ f.id_for_label }}">{{ f.label }}</label>{{ f }}
+      <div class="form-text">{{ f.help_text }}</div>{% for e in f.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>
+    {% endif %}{% endfor %}
+  </div>
+  <div class="row g-3 mb-4">
+    {% for f in form %}{% if f.name in "limit_basis averaging valid_min valid_max unit_aliases notes" %}
+    <div class="{% if f.name == 'notes' or f.name == 'limit_basis' %}col-12{% else %}col-sm-6{% endif %}"><label class="form-label" for="{{ f.id_for_label }}">{{ f.label }}</label>{{ f }}
+      <div class="form-text">{{ f.help_text }}</div>{% for e in f.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>
+    {% endif %}{% endfor %}
+  </div>
+  <div class="form-check mb-4">{{ form.verified }} <label class="form-check-label" for="id_verified"><strong>Verified</strong> — {{ form.verified.help_text }}</label></div>
+  <div class="d-flex gap-2"><button class="btn btn-primary" type="submit">Save thresholds</button>
+    <a class="btn btn-outline-primary" href="{% url 'thresholds' %}">Cancel</a></div>
+</form>
+</div></div>
+{% endblock %}
